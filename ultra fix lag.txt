@@ -1,0 +1,354 @@
+-- Tải thư viện Rayfield
+local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
+
+local Lighting = game:GetService("Lighting")
+local Workspace = game:GetService("Workspace")
+local Players = game:GetService("Players")
+
+-- Lưu cài đặt ánh sáng & bầu trời gốc
+local OriginalLighting = {
+	GlobalShadows = Lighting.GlobalShadows,
+	Brightness = Lighting.Brightness,
+	ClockTime = Lighting.ClockTime,
+	FogEnd = Lighting.FogEnd,
+	FogColor = Lighting.FogColor,
+}
+
+local SavedSky = Lighting:FindFirstChildOfClass("Sky")
+if SavedSky then
+	SavedSky = SavedSky:Clone()
+end
+
+local OriginalMaterials = {}
+local OriginalDecals = {}
+local GraySkyEnabled = false
+local GraySkyConnection = nil
+
+local AutoClearEnabled = false
+local HideOtherPlayersEnabled = false
+local HiddenPlayerConnections = {}
+
+-- 1. Hàm áp dụng mức Fix Lag từ 20% đến 1000%
+local function ApplyFixLag(levelPercent)
+	-- Mức cơ bản (20%+): Tắt đổ bóng, giảm chất lượng ánh sáng
+	if levelPercent >= 20 then
+		Lighting.GlobalShadows = false
+		Lighting.EnvironmentSpecularScale = 0
+		Lighting.EnvironmentDiffuseScale = 0
+		pcall(function()
+			settings().Rendering.QualityLevel = Enum.QualityLevel.Level04
+		end)
+	end
+
+	-- Mức trung bình (100%+): Tắt PostEffect/Atmosphere & hạ chất lượng đồ họa
+	if levelPercent >= 100 then
+		for _, v in ipairs(Lighting:GetChildren()) do
+			if v:IsA("PostEffect") or v:IsA("Atmosphere") then
+				v.Enabled = false
+			end
+		end
+		pcall(function()
+			settings().Rendering.QualityLevel = Enum.QualityLevel.Level02
+		end)
+	end
+
+	-- Mức cao (300%+): Chuyển vật liệu sang SmoothPlastic & ẩn decal/texture
+	if levelPercent >= 300 then
+		for _, obj in ipairs(Workspace:GetDescendants()) do
+			if obj:IsA("BasePart") and not obj:IsA("Terrain") then
+				if OriginalMaterials[obj] == nil then
+					OriginalMaterials[obj] = obj.Material
+				end
+				obj.Material = Enum.Material.SmoothPlastic
+				obj.Reflectance = 0
+			elseif obj:IsA("Decal") or obj:IsA("Texture") then
+				if OriginalDecals[obj] == nil then
+					OriginalDecals[obj] = obj.Transparency
+				end
+				obj.Transparency = 1
+			end
+		end
+		pcall(function()
+			settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
+		end)
+	end
+
+	-- Mức cực mạnh (600% - 1000%): Xóa/tắt hiệu ứng & giảm đổ bóng chi tiết
+	if levelPercent >= 600 then
+		for _, obj in ipairs(Workspace:GetDescendants()) do
+			if obj:IsA("ParticleEmitter")
+				or obj:IsA("Trail")
+				or obj:IsA("Beam")
+				or obj:IsA("Fire")
+				or obj:IsA("Smoke")
+				or obj:IsA("Sparkles") then
+				obj.Enabled = false
+				if levelPercent >= 1000 then
+					obj:Destroy()
+				end
+			elseif obj:IsA("BasePart") and levelPercent >= 800 then
+				obj.CastShadow = false
+			end
+		end
+	end
+end
+
+-- 2 & 4. Hàm xóa toàn bộ hiệu ứng chiêu thức
+local function ClearAllSkillEffects(destroyPermanent)
+	local count = 0
+	for _, obj in ipairs(Workspace:GetDescendants()) do
+		if obj:IsA("ParticleEmitter")
+			or obj:IsA("Trail")
+			or obj:IsA("Beam")
+			or obj:IsA("Explosion")
+			or obj:IsA("Fire")
+			or obj:IsA("Smoke")
+			or obj:IsA("Sparkles")
+			or obj:IsA("Highlight")
+			or obj:IsA("SelectionBox") then
+			count += 1
+			if destroyPermanent then
+				obj:Destroy()
+			else
+				obj.Enabled = false
+			end
+		end
+	end
+	return count
+end
+
+-- 3. Hàm bật/tắt Gray Sky
+local function SetGraySky(enabled)
+	GraySkyEnabled = enabled
+	if GraySkyConnection then
+		GraySkyConnection:Disconnect()
+		GraySkyConnection = nil
+	end
+
+	if enabled then
+		local function ApplyGray()
+			for _, child in ipairs(Lighting:GetChildren()) do
+				if child:IsA("Sky") or child:IsA("Atmosphere") then
+					child:Destroy()
+				end
+			end
+
+			local graySky = Instance.new("Sky")
+			graySky.Name = "GraySkyCustom"
+			graySky.SkyboxBk = "rbxasset://textures/sky/sky512_bk.tex"
+			graySky.SkyboxDn = "rbxasset://textures/sky/sky512_dn.tex"
+			graySky.SkyboxFt = "rbxasset://textures/sky/sky512_ft.tex"
+			graySky.SkyboxLf = "rbxasset://textures/sky/sky512_lf.tex"
+			graySky.SkyboxRt = "rbxasset://textures/sky/sky512_rt.tex"
+			graySky.SkyboxUp = "rbxasset://textures/sky/sky512_up.tex"
+			graySky.Parent = Lighting
+
+			local grayAtmo = Instance.new("Atmosphere")
+			grayAtmo.Name = "GrayAtmosphere"
+			grayAtmo.Color = Color3.fromRGB(130, 130, 130)
+			grayAtmo.Decay = Color3.fromRGB(110, 110, 110)
+			grayAtmo.Haze = 4
+			grayAtmo.Glare = 0
+			grayAtmo.Density = 0.35
+			grayAtmo.Parent = Lighting
+
+			Lighting.FogColor = Color3.fromRGB(140, 140, 140)
+			Lighting.FogEnd = 450
+			Lighting.Brightness = 1.2
+		end
+
+		ApplyGray()
+		GraySkyConnection = Lighting.DescendantAdded:Connect(function(desc)
+			if GraySkyEnabled
+				and (desc:IsA("Sky") or desc:IsA("Atmosphere"))
+				and desc.Name ~= "GraySkyCustom"
+				and desc.Name ~= "GrayAtmosphere" then
+				task.defer(function()
+					if desc and desc.Parent then
+						desc:Destroy()
+					end
+				end)
+			end
+		end)
+	else
+		for _, child in ipairs(Lighting:GetChildren()) do
+			if child.Name == "GraySkyCustom" or child.Name == "GrayAtmosphere" then
+				child:Destroy()
+			end
+		end
+		if SavedSky then
+			SavedSky:Clone().Parent = Lighting
+		end
+		Lighting.GlobalShadows = OriginalLighting.GlobalShadows
+		Lighting.Brightness = OriginalLighting.Brightness
+		Lighting.ClockTime = OriginalLighting.ClockTime
+		Lighting.FogEnd = OriginalLighting.FogEnd
+		Lighting.FogColor = OriginalLighting.FogColor
+	end
+end
+
+-- 5. Hàm dọn phụ kiện, trang phục & tối ưu nhân vật người chơi khác (hỗ trợ R6 & R15)
+local function CleanOtherPlayer(character, removePermanent)
+	if not character then return 0 end
+	local count = 0
+
+	for _, obj in ipairs(character:GetDescendants()) do
+		if obj:IsA("Accessory")
+			or obj:IsA("Shirt")
+			or obj:IsA("Pants")
+			or obj:IsA("ShirtGraphic")
+			or obj:IsA("CharacterMesh") then
+			count += 1
+			if removePermanent then
+				obj:Destroy()
+			elseif obj:IsA("BasePart") then
+				obj.Transparency = 1
+				obj.CanCollide = false
+			end
+		elseif (obj:IsA("Decal") or obj:IsA("Texture")) and obj.Parent and obj.Parent:IsA("BasePart") then
+			count += 1
+			if removePermanent then
+				obj:Destroy()
+			else
+				obj.Transparency = 1
+			end
+		elseif obj:IsA("BasePart") and obj.Name ~= "HumanoidRootPart" then
+			obj.Material = Enum.Material.SmoothPlastic
+			obj.CastShadow = false
+		end
+	end
+
+	return count
+end
+
+local function ProcessAllOtherPlayers(removePermanent)
+	local localPlayer = Players.LocalPlayer
+	local total = 0
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= localPlayer and plr.Character then
+			total += CleanOtherPlayer(plr.Character, removePermanent)
+		end
+	end
+	return total
+end
+
+local function SetAutoCleanOtherPlayers(enabled)
+	HideOtherPlayersEnabled = enabled
+	for _, conn in ipairs(HiddenPlayerConnections) do
+		conn:Disconnect()
+	end
+	table.clear(HiddenPlayerConnections)
+
+	if enabled then
+		ProcessAllOtherPlayers(true)
+
+		local function HookPlayer(plr)
+			if plr == Players.LocalPlayer then return end
+			local charConn = plr.CharacterAdded:Connect(function(char)
+				task.wait(0.2)
+				if HideOtherPlayersEnabled then
+					CleanOtherPlayer(char, true)
+				end
+			end)
+			table.insert(HiddenPlayerConnections, charConn)
+		end
+
+		for _, plr in ipairs(Players:GetPlayers()) do
+			HookPlayer(plr)
+		end
+
+		local joinConn = Players.PlayerAdded:Connect(HookPlayer)
+		table.insert(HiddenPlayerConnections, joinConn)
+	end
+end
+
+-- Tạo cửa sổ Rayfield
+local Window = Rayfield:CreateWindow({
+	Name = "Fix Lag & Visual Hub",
+	LoadingTitle = "Đang tải Script...",
+	LoadingSubtitle = "5 Chức năng tối ưu hiệu năng (R6 & R15)",
+	ConfigurationSaving = {
+		Enabled = false,
+	},
+})
+
+local MainTab = Window:CreateTab("Tối Ưu", 4483362458)
+
+-- Chức năng 1: Fix Lag từ 20% đến 1000%
+MainTab:CreateSlider({
+	Name = "1. Fix Lag (20% - 1000%)",
+	Range = {20, 1000},
+	Increment = 20,
+	Suffix = "%",
+	CurrentValue = 20,
+	Callback = function(Value)
+		ApplyFixLag(Value)
+		Rayfield:Notify({
+			Title = "Fix Lag",
+			Content = "Đã áp dụng mức tối ưu: " .. tostring(Value) .. "%",
+			Duration = 2.5,
+		})
+	end,
+})
+
+-- Chức năng 2: Xóa hết hiệu ứng chiêu thức
+MainTab:CreateButton({
+	Name = "2. Xóa Hết Hiệu Ứng Chiêu",
+	Callback = function()
+		local removed = ClearAllSkillEffects(true)
+		Rayfield:Notify({
+			Title = "Xóa Hiệu Ứng",
+			Content = "Đã dọn sạch " .. tostring(removed) .. " hiệu ứng chiêu/particle.",
+			Duration = 3,
+		})
+	end,
+})
+
+-- Chức năng 3: Gray Sky
+MainTab:CreateToggle({
+	Name = "3. Gray Sky (Bầu Trời Xám)",
+	CurrentValue = false,
+	Callback = function(Value)
+		SetGraySky(Value)
+	end,
+})
+
+-- Chức năng 4: Tự động xóa hiệu ứng chiêu liên tục
+MainTab:CreateToggle({
+	Name = "4. Tự Động Xóa Hiệu Ứng Chiêu",
+	CurrentValue = false,
+	Callback = function(Value)
+		AutoClearEnabled = Value
+		if Value then
+			ClearAllSkillEffects(true)
+			task.spawn(function()
+				while AutoClearEnabled do
+					ClearAllSkillEffects(true)
+					task.wait(1.5)
+				end
+			end)
+		end
+	end,
+})
+
+-- Chức năng 5: Xóa phụ kiện & trang phục người chơi khác (R6 & R15)
+MainTab:CreateButton({
+	Name = "5. Xóa Phụ Kiện Người Khác (R6 & R15)",
+	Callback = function()
+		local removed = ProcessAllOtherPlayers(true)
+		Rayfield:Notify({
+			Title = "Boost FPS (R6 & R15)",
+			Content = "Đã dọn " .. tostring(removed) .. " phụ kiện/trang phục/decal của người khác.",
+			Duration = 3,
+		})
+	end,
+})
+
+-- Toggle phụ đi kèm Chức năng 5: Tự động dọn khi respawn hoặc vào server
+MainTab:CreateToggle({
+	Name = "Tự Động Dọn Người Chơi Khác (R6 & R15)",
+	CurrentValue = false,
+	Callback = function(Value)
+		SetAutoCleanOtherPlayers(Value)
+	end,
+})
