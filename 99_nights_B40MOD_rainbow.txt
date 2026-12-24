@@ -1,0 +1,576 @@
+local HUB_URL = "https://raw.githubusercontent.com/Kixdev/99NITF/refs/heads/main/99"
+local FALLBACK_TIMEOUT = 120
+
+local environment = getgenv()
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+if type(environment.KixLoaderCleanup) == "function" then pcall(environment.KixLoaderCleanup) end
+local generation = (environment.KixLoaderGeneration or 0) + 1
+environment.KixLoaderGeneration = generation
+local function isCurrent() return environment.KixLoaderGeneration == generation end
+
+local rgb = Color3.fromRGB
+local ink = rgb(14, 46, 83)
+local blue = rgb(27, 72, 115)
+local white = rgb(255, 255, 255)
+local scale = UDim2.fromScale
+local offset = UDim2.fromOffset
+
+local function make(kind, parent, name, properties)
+    local object = Instance.new(kind)
+    object.Name = name
+    for key, value in pairs(properties) do object[key] = value end
+    object.Parent = parent
+    return object
+end
+
+local function frame(parent, name, z, color)
+    return make("Frame", parent, name, {
+        Size = scale(1, 1), ZIndex = z, BorderSizePixel = 0,
+        BackgroundColor3 = color or white, BackgroundTransparency = color and 0 or 1,
+    })
+end
+
+local function label(parent, name, text, font, size, color)
+    return make("TextLabel", parent, name, {
+        BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 10,
+        Font = font, Text = text, TextSize = size, TextColor3 = color,
+        TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center,
+    })
+end
+
+local function animate(object, seconds, goal, repeatBack)
+    local info = TweenInfo.new(seconds, Enum.EasingStyle.Sine,
+        Enum.EasingDirection.InOut, repeatBack and -1 or 0, repeatBack == true)
+    local tween = TweenService:Create(object, info, goal)
+    tween:Play()
+    return tween
+end
+
+local painting = {
+    {117, "00074ed3050850d80f054cd5420753d77f0550d5", "000550d529054dd3630e5ae3681763e7692d71e66ae2e9f46bfdfaf671f9f0ea72e3dfea73ede4e674cfd4f076a4bef8789ebcf87badc0f57d9cb9f87faabef5"},
+    {235, "00064fd6530854da7f0650d7", "000650d7500854dc661864e768216aeb69407eed6ab8ccf06bfdfbf86ffef5e671fef6e972f4e9e174bfccf276a9c1f777b0c3f57c9bb8f87eaac0f57f9fbaf6"},
+    {352, "000952d9320856dd7f0652d8", "000652d84d0a55dd631764e9663175ea6787adf0687ba3ee6afcf5ee6de3dee872f3e6df74d7dbed75eae6e57a9eb9f57b9fb9f57cd0d7ec7deae3e77fd9d4e4"},
+    {469, "000a54db520a5ade7f0856db", "000856db440856de641e6bee656096ef66edf0f767fdfaf86bfef8f06cf1e7e66ff6ede971e0dfec73faefe878f4e7dd79c9ceea7ac0c9ea7cefe4e67fcdd0ee"},
+    {587, "000c58de480c5ce17f0858dd", "000858dd581361e55c1b69ea5e3d7eec60d3def261dfe1ec62b6c5e9636a99ed646294ec66f2f3f667fdf7f372fdf6f175faeeed79d1d5ee7ceee6ed7fd7d7ee"},
+    {704, "000f5be13b0f5fe37f0a5ade", "000a5ade270858de581765e85b236fec5c5792ec5df6f6f55efcf9f663f5eced65fdfaf568faede56afefbf371fefaf476f4eaed78fdf3ec7cebe5ef7fefe2e2"},
+    {821, "001260e4531062e47f0c5de0", "000c5de0270a5ae0571868ea592b75ec5a87afee5b99bbf05cdae3ed5dfdfbf666faeee76bfefcf674f7eeef78fef8f079fbf1e77bdddcef7dfbece17fd9d8e9"},
+    {939, "001866e6141260e5371465e67f0e5fe2", "000e5fe2561a6aec582977ee59d0e0f35afdfcf662fefcf764fef3e669fefcf56dfef3e076fef7ed77f9f0ea79c7cff07abfcbf27dd6d6e67ebcc9f27fbec8ef"},
+    {1056, "001a67e77f1061e3", "001061e3371162e5561e6fed572171ef585691ee59e5ebf15afdf8eb5cfefdf96afefaeb6dfef0db75fef7ea76fdf0e278c7cff17ac5cced7ca8bef37fa8bdf4"},
+    {1173, "001b69e81b1666e73a196ae97f1264e4", "001264e4541f70ed572a79f158649df159d1dff05afdf8ec62f3e9e36bfef5e06dd0d6e86edddee770b4c7f271d6d9ec75fef0dd7ab9c5ee7dadc0f17fc1c7e8"},
+    {1291, "001d6ae97f1668e7", "001668e7501b6ded543d84ed55689de956619aef578eb4ed58fdfcf269fcf3e16ad9dde96bedece36cafc4f26f97b8fa71a1befb74f2ece076b0c4f37fc1c8e7"},
+    {1408, "00206eeb7f1b6de9", "001b6de9501f71ed51317eed52b0c9e953eeefeb54d5dbe85583aee95686b2ed58fdfaf059fdfcf661dfdfeb67fdf3de68f7eedd69adc2f06e8ab1fa7fcbcce0"},
+    {1525, "002471eb092575ee142171ec7f2072ec", "002072ec4f2375f050277aef51c5d5ea53fdfaee5efef8e463dadced67f6e9db68e8e1df69adc3f46e7facfa778bb3fb7ab5c2ea7c99b5f17dd3d4e57fcfd1e4"},
+    {1643, "002a78ee7f2477ed", "002477ed4d2276f1503d85ed52fdfbf25ceae4e55df6ebdf5fdbdef062d1d8f065eae2e36b8bb2fa6e81acf97a9ab6f37ba3b9f07ce3e5eb7dfef9ee7ffdf4ea"},
+    {1760, "002e7bef132979f0352d7ef07f297cef", "00297cef4d2679f24e2b7ef350f1f2ec51fef5e359fefbee5be1dfea65d4d6e966b8caf267c9d1ec6a92b6fa7584adfa7a8eb2fa7bd9e0ef7cfdf6f07ffdf5f0"},
+    {1877, "003480f01c2e7ef02f3283f07f2e80f0", "002e80f04a267bf34e3485f34fd6e3f250fcfaec59fcf7e864b4c8f366d0d3e86d90b6fb70e7ebef72e0e0e57489b2f977e9eaec79acc0f27cfdf6f37fe3e2f5"},
+    {1995, "003986f21b3383f14f3989f27f3385f3", "003385f34a2a7ff44d3184f44ffdfbed5eefe4df63c1cdf166cdd2eb68a4bef76bb3c8f46cdee7f56ffefaef76dcdfed78f4ece279e5dfe37bfbf4f47fe0e0f5"},
+    {2112, "003f8af4143887f34a3e8ef47f388af4", "00388af4492b81f54d3287f64feeece351fefaea54e9e2e35bfef8e868b0c6f66abecff66bf9f8f26efefcf372edeae874afc2f077abbfef7cf2ecf47ffaede8"},
+    {2229, "00438ff5123c8cf54a4393f57f3c8ff4", "003c8ff44c3186f64f529af550c3d8ee51fdfbef61eee4e065b7c9f467e1e4f069cdd8f06bfdfaf26efef9ed76abbff079b7c7ee7cfdf1e77ed9d9eb7ff2e2dd"},
+    {2347, "004793f6154291f54a4896f57f4193f6", "004193f64c398bf64d66a1ef4ec6d9e94fa8c8ec50f1f0e456d7daec58f6eee15cfbecdb63d3d7ee66fefcf46efef8ec71ece6e476a1baf17cced4e77f93aded"},
+    {2464, "004c98f8164795f7474d9bf77f4596f6", "004596f6483c8df74a7cabed4c63a1f54da7c4ef4ec8d4e651b1c6ed52dedde75ae1dfe65cfef7e763e8e1e665fefcf56efef9e772ddd9e375a6bbf07f90adf0"},
+    {2581, "00509cf9154c9af824529df8314d9bf746539ef87f4b9af7", "004b9af7413b8ef84a75a8ee4c4795f94e62a3f6504495f852e0dee35cfefdf66afefaec6cd7d8e56ee1e1e6709db7f072c2c8e6739ab6f376b9c6ed7f86aaf2"},
+    {2699, "0054a0fa5957a2f77f509ef8", "00509ef83c3e91f9474494f94a67a3f44c4695fa514598fa5378aff4555da4f956dddee659fefcf369fef9e76bc4cbe76f9bb7f276a5bcf07789adf17f82a8f4"},
+    {2816, "005aa3fb1556a2f9215ba5fa3357a2f8595ca5f87f54a2f8", "0054a2f8504697fa555aa6fc57d1deed58fefdf65efefcf661fdf4e662fefaef66feefd968fef9e869f6f2e86acdd1e76bb0c1ec6da6bcf16f87aef47f83a6f0"},
+    {2933, "005ca5fc4160a9f97f58a5f9", "0058a5f9504d9dfb545ba7fc557fbbf956fdfdf657fefcf15dfefbf05ff7eadf60f1e8e562fef7e766f7e9de68fbf2e169d7dae76ad9d5df6e8bb0f57f82a8f4"},
+    {3051, "0060a8fc4065acfa7f5ea9fa", "005ea9fa5257a5fd556eb5fb56eaf2f358fef6e35afefdf55eece6e963fbecdb65dedeed67faecdd69c0cbec6bc0c9e96f8cb0f5778cadf17a79a1f07f89aaf2"},
+    {3168, "0064aafc3d6aaffa7f62acfa", "0062acfa4154a2fc525daafd5672b8fc58fbf8ed59fefcf35cf8ede260e3e2ef63f3e8e265d8daef68eae0e16ad3d4e46c9ab7f2739ab5f178719bed7f8aacf0"},
+    {3285, "0067acfc436db3fb7f67affa", "0067affa345ca8fc39abcbef3e5aa7fd5161adfc54a9cef5557bbafb57fdfdf769dfdbe46d99b7f47390b1f276f5efe57aa0b8ea7beceade7cf4e5d97fa1b5ea"},
+    {3403, "006db0fc3871b5fb7f6cb3fb", "006cb3fb3360abfb37efebe5407db8f641edf1e645c3cfeb465ca7fa507fbbfa5196c7f952fefcf36ca1bbf370a9beef74fefaf179fcf2e27bbdccf47facbff0"},
+    {3520, "0072b3fc7475b9fc7f6fb5fb", "006fb5fb3266affc34fbfaef35fef8e73aa3bff645f0e4df46c8d4e447f5ecdb4895c0f24c71b4fc4ef8f9f052fefbf361f3e8e46ba0bbf474fef6e97f96b3f7"},
+    {3637, "0076b6fc0b72b5fc2b79bbfc7f74b8fc", "0074b8fc2e68b1fc327fbcf834fdf9ea39a0bef744f1e4e047eae2e5489dc3f24c9bc9f94dfafaf44efefcf161faebde6aa7bef36efaeee073fefaf27f8faff6"},
+    {3755, "007dbafc0977b8fc347dbdfc7f78bbfc", "0078bbfc2b6bb3fc2d79bbfb2feee9e433fdf3dc35afc5f1379ebef83dbdcaed40a3bdf447f0ebed4ffefbf061f4e9e569aec2f26cfdfbf374fef5e97fa4bcf6"},
+    {3872, "0082bdfc087cbbfc3481c0fd7f7cbefc", "007cbefc2b73b8fc2c77b9fc2ef6eee635a5c0f5419fbaf244a6bff147fefcf15bfef8e85ed3d7eb60f9eeda69b4c7f36bfdfaf174f9f1e776b8cdfb7fb4c8fb"},
+    {3989, "0086bffc077fbdfc4085c2fc7f80c0fc", "0080c0fc2874b9fd2a81bffb2dfcf3e32fc7d2f03c94b8f743a0bdf346fefcf050f2eade528fb4f557a6bbec59faf6e65eb2c5f46efefcf675b5cbfb7fa9c0f9"},
+    {4107, "0086c0fc3f89c5fd7f84c3fd", "0084c3fd287dbefd297fc1fb2bfdfbee3a94b8f84293b6f643e3e8ee46fefaeb4de3d9d94eaabde55286b1f957bfcae95ea9bef362f6efe76afefaf47f9eb6f5"},
+    {4224, "008ac2fc3f8cc6fc7f88c5fd", "0088c5fd2982c3fb2cfef7e33b8cb4f94290b4f544fef9e84be1d8da4e89aef25279abf95d95b5f462f7f0e365aac2fa6bfefbf872efe9ea779cb9f77f9fb6f4"},
+    {4341, "008fc5fc7f8bc6fc", "008bc6fc2682c2fd2888c5fc2cfef9e94088b0f64196b7f242ebeeec45fefaec47c2cce64bc9ccde4d86aaf05176a7f866a9c0fa6cfdf7f57585abf77f90aef5"},
+    {4459, "0094c8fd7f8ec8fd", "008ec8fd2787c5fc29f9f7ec2dfefaed3d8eb6fa408bb2f742f0ece745f1e8dd4bbac3e04c86acf15976a4f46493b2f46cfcf5f26eb2c6f97382a8f77f8fadf4"},
+    {4576, "0098cafd1092c9fc3797ccfd7f91cafd", "0091cafd268ec9fc28f8f9ee2dfef9e937a2bff64091b8fa42d6d7e646e3dfe048acbee9566fa1f56083a8f263fcf9f465cfdbf569fbf7f57575a1f57f7aa2f3"},
+    {4693, "009accfd7f95cbfd", "0095cbfd2693ccfd2afef4df32f9f5e834a9c3f53b83aff84ac4c7e0546e9ff35c6a9bf25f76a1f061fdfaf168fbf8f66bafc6fb747aa3f57c79a3f67fabc5fb"},
+    {4811, "009dccfc7f99cdfd", "0099cdfd2895cdfd2af9f6e72ffef7e33a7eadf83ebaccf048a4bcf14bdad2d74e83a8ef5b6497f15f7ca7f161fdf6f068fcf4eb7184a8f67b83aaf67fbed1fb"},
+    {4928, "00a1cefd7f9dcefc", "009dcefc269ecefb2efef4e0398bb4f93cf2ede640baccf44e7da5f051a6bae4596296f05b81aaee5df9f2e965cad3f467fbf3ec707da5f57b81a8f67fb4cafb"},
+    {5045, "00a4d0fc7fa1d0fc", "00a1d0fc289bcdfc2efef5e0389fbffa3bfef9e948a9c0f24bdcd9da4f82a9f1576297f35a6095ee5ce5e5eb6496bbfb66dbdff06890aff36f6f9df57fabc6fb"},
+    {5163, "00a8d2fc7fa5d2fc", "00a5d2fc2aa6d3fc2be4edeb2efef1da38a7c3fb3afdf6e544bdcdf34afef6e14d8ba9eb536c9ef557699cf35bd7dcee67669af6755e94f37792b7fa7f91b5fb"},
+    {5280, "00acd4fd7fabd4fb", "00abd4fb2caed6fb2efcf0de30fcf1db35b5caf639fcf6e743ced4ef45fefbef47dddeef4aebe4e34d82abf75171a2f75674a3f558b8c6e7675791f47f88b0fa"},
+    {5397, "00b0d5fc7fafd6fc", "00afd6fc22b0d7fc26e9edeb29b3d8fb2dfdf5e334c4d0f036fefbec3ffdf4e342cfd6f144fef8eb4d88affa5891b1f15c5c95f35e8baef1674d8af17f79a6f7"},
+    {5515, "00b3d7fc7fb4d8fb", "00b4d8fb21b6dafb24fdf9e82dd6dcf131fdf6e233ede5e23cfef4e042d7daf044fef8eb49c7d0f34a8db1f8604d8bf2725890f27b79a5f77dabc3f27f87adf7"},
+    {5632, "00b6d8fb7fbadaf9", "00badaf91ebadbf921c0def923fef9e82dd3dcf22ffefbec3cfff4e047dadcf14b86aef8654a89f2715a92f1736b9df376cfdaef7a8db3f57ceeeceb7fdcdfef"},
+    {5749, "00c1dcfa03b8d9fb04d4e4ef05dce6ee06d7e4f008bedbf80ac3ddf70cb9dafa7fbeddf9", "00beddf912c1ddf914f6f6ee1dc4def72bfef6e63afef7e33ed7ddf341fef7ec44baccfb5083aefa52b7cdfc556197f4604f8cf26f5b91f074e6eaef7fd7def1"},
+    {5867, "00cddef601cfdff702e2e5ed03d6e1f304d2e0f206d0dff407d9e2f108caddf309c5ddf50acadff40ce7ecea0de7eae90ed1e1f011bfdbf714bedbf97fc5dff7", "00c5dff70ffef9ee17c1d5fc1ef9f6ee23c8d6fb37fdf4e339b1c8fb3cb3cafb42f2e9e944b8cbfc5f5490f36284abf66f6398f070cfd9ec71e9e9eb7ff2e8e6"},
+    {5984, "00c0d7fa05b5d5fb08c9dbf50cc7dbf50eccddf20fd9e3f110d0def112efede714dae7ef16e3eaeb18cde1f41ad3e3f21bc9dff41dcfe1f320c5dff87fcae0f4", "00cae0f40efdf9ef16b5cefc1fe9eaf225c1d3fb27fbf5e62ffef3e037e8e6ea3b9ebefc46cad8f75f5591f46980a9f76cdcdfec78a3c0fb7beae6e97fc8d0f1"},
+    {6101, "00dce4f002d8e3f204e4e6ee06c9dcf608bbd6fa09bad5f90ac5dcf80db7d4fb11bfd7f712cedff314d7e2ee18c8dff71bc7dff624cee2f653d3e5f47fd0e3f3", "00d0e3f30afcfbf035fef2e136aec5f83a95b6fa3c91b5fa3edde4f342acc6fa539abbfc585c96f6687ba8f96ad4dcee6fe8e8ed7790b5fb7bc4d0ef7fa7bef5"},
+    {6219, "00c9e0f808c7ddf80ad4e4f30ccbdff50fd2e3f314c6def72ed5e5f27fdce7f0", "00dce7f00bf3eff212b5cefb17fcf9f02bfdf4e02eafc9fa32b3caf933f1ede63b98bbf93df8f0e84a7caafa6372a2f865afc4ef71d6def57488aff97f8fb1f6"},
+    {6336, "00d0e3f815cee2f620dde7f123d5e4f426e6ebed28d9e6f22aedefea2beeeee92ce4e9ee32dee8f169e2e9ee70e6eaec72eeeee973e2e7ef7fe9ebeb", "00e9ebeb0af5efef12adc9fb16fdf7ed1cfef6e723bbd0f929e1e3e72da7c4fb37a6c4fc39d5daec5b669df7659fbbf16773a2f56ed7def17475a4f77f7fa8f8"},
+    {6453, "00d9e7f616e5ebed1bd8e5f327e9eaee2ce1e5f334ededeb67ebeceb6eefeeea70fef7e673d4e0fa74d2dffb75e9ebed77f8f1e579e4e7ef7af2eee67ffcf5e6", "00fcf5e60afaf5ee119ec1fb1afaf1e61eb7ccfa26c1cff12f85aff942a5c5fc4a669df759649cf95b91b6f65f5f99f86a5995f66db9cdf57484adf97f79a5f8"},
+    {6571, "00e5ebf208e7ebef0bfef6e410ebecea15fef2e01be2e9f236dce4f23cf3eee96bfbf5e66de1e4f36feeeaeb72ccdcfb79d8e1f87aededed7ce5e5eb7ffdf0dc", "00fdf0dc03dadff006fdf4ec09c9d8f910dbe2f412adcafb15e5e8f12e74a5f9376da2f93aa2c3fd3e75a7f957699ff95adee0ef65659ef96bafcafa7f76bdfb"},
+    {6688, "00fdf3e711fdf1e416e0e4f418eee9ed22fcf4e626e7e8f22af4efea6afdf3e36ce1e5f471c0d5fc75c0d5fd76e6eaef79fbf1e37cf9ecdd7ed8deed7fdbdde9", "00dbdde909a2c5fb0ee8eaf310b6cffb1892b9fb1fd2dbf02391b7fa31669ef7389dbffc3f68a0f94d669ef75cbbcffa6d68a0f979afdefb7b6ba9f17f398ae8"},
+    {6805, "00eceaf115d5def919eeecef1de1e6f727e5e7f433fcf1e463fef6e566fdf4e76ed1ddfa70e5e9f173c4d7f976d3ddef77a5c3fa7898bdfb7bd8dced7fb4cffb", "00b4cffb03d6def30d8eb9fc11c2d6fb148fb8f91babc5f8405d9af6486ca5fb4a98bcfc4d78adfb5c9cbcfa635c9af86e6aa1f77091baf975308ae87f0a67dd"},
+    {6923, "00f4edf00bfaf0eb1ae5e7f632fdf3e63bf5efee5dfef8e660f8f1eb62e1e5f464eceaed67d5e0f96ccfdcf76edce3f471bfd3f975accafc7cafccfa7f9cc2fa", "009cc2fa0b89b8fc10acc6f32380b4fb2690baf828d4dae92ccdd5ee3185b3f937abc6f33d76aafa4492bafb5c5999f76b5e9ff76d96c6f872227be87f0e7beb"},
+    {7040, "00f4eff312fdf1ea32f6eff152fdf5e659f9f2e860eaeaef66e6e9f16bececea6de0e6f16eeaeaee70ebeaeb74d6e1f477d8e1f479e6e7ed7bebebef7fdae2f1", "00dae2f108cbd9ef0fe0e4f011c9d8f61dd8e1f22aaccbfb5b6ba6fa676ba9fc6ba9d5f86d4892ee6e4a93ed6f1d7beb732c89ed790b75e47c1885ed7f117de9"},
+    {7096, "00d2e2f618dee4f02bd6e3f534dbe4f43ed2dff443dbe5f04ed8e4ed57c3d9f762c7ddf967dae5ee76c8daf27fd3ddeb", "00d3ddeb16bcd6f82894c1f9596dabfa6575b0fc67a8dcfc689de2fc69b7e8fb6a88b5f36b3183ee6e1d82ec6f258bf4712a84ee76076edf7a137fe97f1071e4"},
+    {7152, "006ab0fd1663adfd206eb6fd2b66b0fd3275b7fc406ab4fd4d7ebcfc4e88c1fb5582bcf95890c1f55c7bbafb607dbbfb675fadfc7a56a6fb7d6eb0f87f5fa5f9", "005fa5f9123a92f82b6ba7f2393590f9602d89f563328ef866afe8fc6772cdf86994bff76a3587f16b2381ed760a75e1791787eb7c52abf07d1e8be97f1388ea"},
+    {7208, "0064abfb0a72b2fc1957a2fa2a6bb0fd3192c4fb3c52a1fa4052a0fb5594bff957c9daf26487bbf96a4f9efa7752a1fb7872aff97a6dabf77d94bcf27f77aef7", "0077aef7124394f91b77acf41d5d9ff6219ebced267dadf32bc4cce5384592f65962a8fb604297f96252a9f964a2e0fb664daff86797d1fc691a76ed7f1181e8"},
+    {7263, "00519efa0a62a7fc15509cf9377ab7fb424f9ef94782b8f9486faff84dacc9ed55c6d7ea5dadcbee6c4294f8734196f8767ab5fa7763aafb7d99bef47f83b2f4", "0083b2f4093b8df6194d96fa2097b8eb255699f32bc1cae138418cf64182b0f5554093f86287d4fa64369bf066a0d6fb682c86ee6966acf46f137ee17f1480e9"},
+    {7319, "005ea5fa0455a1f90974b2fc0e4b96f71a2f88f43081b8fd42378cf64a3c93f459a5c7ed5d5aa7f96670b2f97160abfb788dbefa7a69abf77db5ccf27f80b1f5", "0080b1f50c5ba0f90e9fc4f4185099f91ec6d2ea2680abee2bcdd1e2394f96f8419fbdee4c468ff7606ec8f9622a97ee6445b5f965b5e0fc6b0d77e17f168eea"},
+    {7375, "00328af707358bf70d77b3fb1757a2fa2175b7fc2c539cf6387fbafc466db2fb4bafcff44eb2cdee50e3e6e9599dc4ee65add0f66c3f97f9712987f27f378ff5", "00378ff5184199f9209ebaed265c9ef82debdfdc3096b6f03b4b94fa5663aafc5ba4ccfc612e98ea6343aaf664bbdef965b3d0f267187be1762baceb7f1588eb"},
+    {7431, "0060aefa1583bffb242a86f1304195f9347db3f739237ff0459dcefc4a398df24d1e7bf051398bf25273a8ed5596bdec57d8dfe75bebe6e66570b5fb7f52a0f8", "0052a0f81a469cfc1b85b3ef2488b2f52ae6dddd335698f6585ca6fa5abee0fb5b5ec2f65e2698ee623da2f263accef064257ddf650973e36c4aa9ec7f1689ee"},
+    {7487, "007dbdfb148bbff81a6eb1fb2d65b3fd343287f4435eaefc4d479efa5758a5f85976b3f35e64aff96590c3f76c6db1fb7465b0fd767bb8fb7767aefc7fa0c4f2", "00a0c4f20463a6f8184fa3fc1bc2cee920dfdde423a1bfee27f1e8e2359cbcf1394c94f9556aaefd58b4e2fb5d2395ea615eacee650872db7633ace57f1c93f1"},
+    {7543, "004d99f90c5193ee162a7ced1c59a3f61d4899f61f74b2f6307fbefc3f419cfa5289bdf65d73b6f765a8cdf06a449af96d3290f87a5eaaf77d93c0ef7f59a2f7", "0059a2f70c3e94fa0fb5cdef21348ff926509af82cf0e3db35ced1e238589af93f589cfa42d0d2e64868a3fb5384b5fa56c7f1fb5a2792ee630a6ed77f289af1"},
+    {7598, "003b91f3141f7cec233593f72d65acf934aed1f74370b3f84b77bafa4f8cbef557eceae562bad6f0657fb8f66d3e99fa7670b1f8775dacfc7889bef87fa0c2e9", "00a0c2e90979b7fc0ecbd2e41366a6fa1fb3c7e62574acf52bf7ebe13399bdf635c8cee8395798f73e70a6f641d1d5ea4c5d9ffc55dcf3fa58208cea7f3ba2eb"},
+    {7654, "002f8ef31c3a99f7237dbffb328cbff83376aff53490bbf1393084ed3f4599f444257ced53ede9e162a2cbf467aacef66c76b8fc7269b2fa78b8ceef7f94bff2", "0094bff2097ab7fc0fb4c9ec1965a8f91badc7ee21e2e2e425b1c6e829fbf0e33861a1f841a0beee4c72aefb53e2f6fc561785e7792092ed7d6dc3ed7f3ea5e9"},
+    {7710, "004ba3f914439bf92359abfa2885c1f834247eec3c1676e84a52a4f64e3894f65154a0f557e4e6e45aede8e06c3392ef736bb9f679489ef27da0c8f47f99c0f4", "0099c0f40eb5cceb156aacf91eb0caed27529ff62cc3d0e63963a3f74cbae0fb4e60baf750d8effd551c8ceb5751a6f1590e7cdb792795ed7d7dcce97f4eabe8"},
+    {7766, "00419af70e479efa1c7cc1fb263293f33b2e8df14741a1f84e94c1ed533f97f156308ef35c7cb6f35e3c98f6602f97fa6741a4f56f1f86ed7539a3f57f3f9df6", "003f9df61499c1f51c509ef42bfbf2e0349bbbed35d5d4e03772abf748badefb4c41a5f54ea6defb4f68baf75294cef854268fed5572b7f457107ddf7f75bbef"},
+    {7822, "007fc0fb0357a8f80857a7f8119ad2fb1c66b6fb2d6bb7fc3b358ef23d4ca6fa413e9af8477ec0f74c359bf75e3897f6655cabf66e218bf1782a95f67f6fb9f7", "006fb9f70940a8fa11bad4f1163698f61f3394f32bfaead93774abf742ccdef549309cee4cb9e3fc4d4faff75032a2f553439bf354aad1f6561780da7f47a7f8"},
+    {7878, "007cbefb0482c4fc07a2d4f90f7ec4fa1d87cafc383f93f13e5ca9f9473aa0f75e50aaf9683f9cf66d5bb0fb7543a5fb7757adfb7a4da9fb7c78bcf87f5aadf8", "005aadf8085eb4fc0eced8e1135aaafa1e399ef82cf4eae03871aaf93f9bd2fa46228feb4940a6f24a92cffa502190ec538bc1f054238ae1551b84de7f59b8f3"},
+    {7934, "0091c8fb0a53a0f61589bff61a54aef9249fd0fa2e81bffa33b7d3f03e6fbafc4f5badf957c2dcf45bccdbe56c42a2f9764daafb7966b3fb7cb3d3ef7fa4ccf4", "00a4ccf41547a0fa2befe8e4384ba1f2441e8eec4973bef84a38a3f44f2a96f251a9d5fb532690e45f2195e56860c3e66e2f98e47262b8ef763b9df57f64bef2"},
+    {7989, "0050a8f70e3999f6156db9f91d60aff81f86c0f7272989ec2e3a97ef36a9cef03c7cbef9525dabf65ad5dee26174b8f26b84c2f87655acf87a5db0fa7fb3d2eb", "00b3d2eb075caff90fa0cbef1951aafa2beae9e831adcff2352a90ee442597ee4665b0ef4c1987e0508bc6f8513fa0e8562395e06974bfdd6c2997e77f58b5f1"},
+    {8045, "004fabf80b48a8fa14a2cef3201b88e92c3392f23381bcf537328fec3d308bec44a9cdea4e6aa8ec5181b4ed54edf2f357b2d4ea61d0e0e66b74befb7fafd1ed", "00afd1ed1875b9fa2ad9edfa2c5db0f32f359cee445daff14a1888e24e42a3f24fa1d1fa50399ae759229ae26167c5e36c309aea74409ef4758ac5eb7f62b5eb"},
+    {8101, "0082c5fa0b77bbfa0f4294ec12569fea143696ee1f379ff0231f8de62d45a2f83d3293f0437db6e94a2a90e4533693e85582baef5d32a0f2688cc7fa7f59abf6", "0059abf61b87c1f62972baf02f2395ec3673bff7392e9bf34265b4f1491b87df4d399df04ea7d1f65129a3e5605ebee66c389cef7353a8f475c5e4eb7f38a0ef"},
+    {8157, "006eb9fa09278de6101881e215177dde2044a8f12b2c90ee3161b4f84b278fe35365ace957288de85a4ca9f15f2999ef6650b0f074369dee7a87c6f47f9bcff6", "009bcff62d208fe83390c6f5372897ea3f6ab7f1482d8fe54d90c9f24f28a4e75e46ade25f8dc8db634eabe77153a8ef7464b8f476e1ebdf785ec2f37f2f9bed"},
+    {8213, "00308fef0f3d9ff117208ce81f3195ef2256acf7283e99f23168aef037238ae54244a4e54f2288e65660a9ea5c2997ef6b4fb2f673349af0793ca5f27fb3d5e9", "00b3d5e925147fe22b1f89e7308ac4f433339bf23c88b9e741359de94b69b3ee5a2898e7656db9e966b8d9df7048a8f87463bcf775c0e2e97761c6f67f329bec"},
+    {8269, "003a9ef2091e89e5193195ee245bacf62f278ee7381c8ae34049aaea4d2087e8513598ed62329ef46aa1d0f26b70b9f27544a7f57968bcf97ca9d6f87f92c8f6", "0092c8f6063b9ff70cc8e5f60f1c8de3291689e32d1c8be72f82bdec352c9bed3d4c9fe13e9ac1dc42369ff0613e9de567b5deef6a4daffa7495d5ee7f319cec"},
+    {8325, "002a8aec12379cf21b72bcf524278ee82a43a2f038268ee63d40a4e6454aa3e54b2c93ea4e40a3ea5640a0f05a85bff066409bf17047abf4787ec3f97f54adf7", "0054adf70d198bde2b2193eb3643abf13893c4de3b479be33d7ebae14a2094e3582d9ced5d75b8db603b9bee6696cceb6e4aa9fa74b2dce27566c2f67f44a7f2"},
+    {8380, "00449bf80b439bf61184c1f8193095e81c54abe5313296ea3f56b0ea453598ee5447a2f35badd1ed5d68b6ed6648a3f36b50a4f36f8fcdf97b4fa9f17f86c3f6", "0086c3f605278ce5111a84e6333fa2ed36adcbdc3a549fdd3b8dbcde482490e14c4db6de57309df05c7bb8db624aa6f76589c9ee6b4da8f87396cee77f6abcf0"},
+    {8436, "004aa3fb0d7cbef31348a3f228389cf13c76bcea3f429ff0443a9aef5183c3f1544ea9f55a49a6f45d8ac5f16056aff56b89c9fb7747a5ee7d83c0ef7f51a7e7", "0051a7e71e2291e22e8bc7ee314baced34d4d8d43863aded446badf0462689e45741a6f55b8ac3e35d52abf3657eccf56f5fb9f871e8eedd7878c4e97f86cceb"},
+    {8492, "0079c1f8069dd0f60c68b6f91c6fb9fb32449df0388cc8f54447a3f24c7cc4ef5055aef15b5daff55e82c4f560c4dce96286c6f2669dd0f36a71bffa7f4cabe0", "004cabe01c2895e42aa5d0e42e44a1e632f6efdc3750a4ec436fb1ef45278bda564cadf55ac8e0d95e54adf7639bd9f46c67bcf96fd3e6e57659abe27f94d1e8"},
+    {8548, "003c9bed1f65b1fa24afd5f1276bb4f930489fec348fc3ed375ca9ec408ccffc4c51a7ed5081c3f2596ab6f160ecefe86489c0e56ca7d2f2774ca8e37f4bace3", "004bace31f3a9fe82bcedfdd3379c4ef35a7c9e2365baeeb3891bedf4168b1f4442b8fd8565ab5f058ecf4ea5a65b8f35c46a2f463acddee6e58a9e17f63b4e3"},
+    {8604, "002c8eed1367b6f11e59a9f72387bfed2f369be63d3b9ce24185c7ea4c5aa9e9517cbfeb55e1eef15caacee3613b9ee86e74bbe6733fa0e1797bc2e17f3da4e6", "003da4e622469deb29a0cae52c48a6f32f8dc9f13251aef134dedfd83959a5dd413095e75595c8e25f66c0fb62d7eeea6472caf969c7d9d96d3c9dde7f4aa9e8"},
+    {8660, "00278ae61459b5f417a9d5f323278be32c57afe2483c9ee5506ab5e852aed5ec5570bae857a5d2ec5b4da0dd5e81bbdb664eaaed6b9ecede6f45a1df7f66b4e8", "0066b4e82492c9e92c40a4eb33cad8db3d3792de5153b2ee53bbd8d55554aff5594ca7f45f6ec8f861eff8f3638ed4f767f7f3df696cb1dd6f3597db7f4eacea"},
+    {8715, "00248ae1093395ef0d87c9fa15b5ddf71857b4f0232e92e12c64b6df303396de43389ae45061b4f354a9d3e95f3799df687dbde071409ddd7c85bedf7f5bade5", "005bade5245cb2eb26a9d0e32849a7eb2c43a4e933f2e6c4356cabe13a2d8ad4519ccfe4594faaf55c7bc2ee5de2f0ef61fbfcf4658ac9eb713a9adc7f51b0ed"},
+    {8771, "00298ce80c429af2107cbbed17399de7235cafe42e3091da3a60addb413c9be54e88c4f15255a9e35f399be2656db4e0734ba3e47d76b6e47eb5d0dc7f92c4da", "0092c4da0951a9ec129ecfe6184aa6e62a4aa6e932d5dcdc392c8bd64d80c8e750ddebe2525eb4f05859b1ef5dedf7f3636fb8e165a3cee070399adc7f69bded"},
+    {8827, "003f9ef50c69b6e51b3597e4236cb7e7333a98e33a84bddf415cabee508fc3de5e439ddd6372b4e06649a1de6988b5d17259ace97b75b3e17ec8dde17f98c7dc", "0098c7dc0d5cafed11accdda1b3a96da2f79b2e131e5e0d1343587d539298ad93d7bbcdf443e9dda4e6fc4e64fbae1e5535bafef5bbfe3e75e52ade77f7cc1e5"},
+    {8883, "0055aaf2204ba3ed2590c3e32851a1da2d9cc5de3457a6e43bcde0e13e85bde74a51a0d95289bcd7625da9e76682badf67c9d6d56d64ace7799ac3dd7f64ade3", "0064ade30ab2cfdd14489fe1215dace424cededb2770b3e62d68a7d230e1e0d73173acd6373792d74851aae24fb6d9e75662ade25ad0e6ea5d57a7de7f7cc0e4"},
+    {8939, "0057abe80750a3e70a8cc0dd1e5ba8ee23a3cde42e5fa3d93da9d2e2415ea6dd549bc6da5762aadf6063a9e46792c2e668dee6e36a79b6e97895c5e67f61abe3", "0061abe30895c2de1e5daae422c7dcde2566b2f02d95bede2f4b95d23b3b94d44a7ac3ec555caae759a5cfe55c54a4db6587c2dc7045a0de7aa8dbe87f7bbce6"},
+    {8995, "0057a6e20899cbe3175dabec21e1e0d1247aadd42b51a0e13668ace13ab3d1e03e4899d753b5ccd35678b3dc6176b7eb67f4ebd46d94bcde74c9dcdd7f7bb1d8", "007bb1d80694bed90f4d9ee2169dc6dd3a4599d34e83b6d95458a7e5576ab7ea58acd0df595ba7db5e499dd96696cddf6e50a8e47769b6e5799cd8e97f6dbaec"},
+    {9051, "0060a8e6059fd1e91d5e9fd621c4cdcf29509fe037b7cbce42509ad24edae0d25566a5d65bccd9da67e4e2d86e68a6de7389bbdf75faf5e1786fabd87f64a2d2", "0064a2d205b7c7cc0c4ca0e420a9cfe32a4092d33a51a0d53e9ccede4057aade4c93bfdc5357a5e457accfde5c489cd767a5d1d67358ade479aadfe87f66b6ea"},
+    {9106, "0074b7e813a2c9e31a509dd92168a5d6239ebbcd2b5ea4d93292bcd8375fa0d24d87b1d35361a4db5ff1ebd96687b7df6f78add774bdcdd17778aad27f7babd0", "007babd005e0ddcc0878b6e80d5ea8e5159dc1d51d6eb8e71fadd4e42c5ea1d23d8fc8de5155a4e4569bc7df5d4da0db7373bfe378d8ede67b6bb8e77f62ade3"},
+    {9162, "009acdea1085bae1184c99db2491bad42970aad530aac1ce3375a8d03792b5cc405e9fcf498eb8d65468abe55ed0d9da6968a8e172eceadc767eabcd7f599cd4", "00599cd409a5c2d51790b7d51ee9eee02b5199cf3999cad84f5ca8e45587bcdd5d53a2dc6594bdd06864aedf6da7dbe67165b5e57ba9d1e57c64afe57f68addf"},
+    {9218, "00b0cee007cdd9d70c70b4e719509cda2294bfdf25f5f0da2d80add135b6c8d0456ca6d94ba8c1d35580b9ec5cf3ebdb6583bbeb6fccd3d1728aafce7f64a3d6", "0064a3d609a0bdd20bf8efd8127fb3de1776abd51efaf5e4218cb6d329559bcf44accfda4d63aae253a5c8dc5b5ba5dc65a8c5d06b66b3e77d9acae47f6db8e7"},
+    {9274, "0071abdc0479afdc06d9dbd50870b0e21262a2d91ea8c8db2979a9cf32ccd3ce446da6da4a8ab5da4bd4d6cf5284b6e26a9abbd66dd8d7cf736ca3d47f7cb1e2", "007cb1e2046da6d70cdfe2db0da1bfd7136fabe01dc3d3db1f81b0d32c55a0d83868b0d93aa3c8d55b62a9de63a9c7d26b69b3e46e96c7dd7a65aee47fb9d5dd"},
+    {9330, "006fabdd05d4d7d20681b4de0873acdc1c9cb9cb2964a1d333f3eed6387caad34785b4dd4ae2e6e3517cadda587cabd55ea2bed761fdf5d4697faad37f79adde", "0079adde0992b7d60bdad8ce136ba8e01cc3cbcd1d84b0d2305fa6d93fc8dbdc408abbdc48c5e0ea497abcec50dde1d95774afda62afd1de6b73b8e57f85bee3"},
+    {9386, "006aaae005c6d1d60785b8e11a93b9d020589ad032aabfce3870a6d540cbd2cf4682b1dc5772a9db60a5bdd261ede8d6657baad67475a8d97ab4cad97f88b1db", "0088b1db08b5c7d61475b0e51bb4c7cf2566a3d232bbd2d53a7db2dc3fdaded64594cde94afdf5db4f6fabda555d9fd262e1ebe2649acfe17666abe27f8bbce0"},
+    {9442, "0075b0e3057cb8e707e9e9dc0e78add91d5c9acb2fa2bdd1376ca4d641f8f4e6447cacdc5a70a5d960ced3d3618db3d9676ea1d470b2c0ca727bacd77f92b2d4", "0092b2d406f6e7c50b87b4de1485b6e11af6eac91b92b4cf2365a4d72fb9cbcf3770afe140fefdf442a8dcec49ede2cb53559bd461edf0e5697bbcf07f80b2e0"},
+    {9497, "007db6e60481bbe806efede008b4cfde0be9ebe00e9cbbd42069a2d3299fc0d53a7aa9d33fcdcfcb4972a3d35fc1c8cb6a72a6dc70e6dcc274a4c6e57fbccbda", "00bccbda04e8dec505b2c1ce1393bfe219e6e5d71c8ab1d22569a8d92c84b6d82ecfdad73876b0e143d1e7e752549cd75f86b6d862d5deda6a75b7ef7f93bfe6"},
+    {9553, "0096c6e904f3eeda0b6fa7d815b3c4d11d6ca3d32985afd22ecccbc63982abd23ec1cacf49699bcc5c95b4d15ed0d4d56095b7da728cafd174dadbd77ff6edd9", "00f6edd9029bb7d6077ca8d316fdf4d7189db7d01b7cadd73791bbe042f1f0e2448db6d853579dd5616ea9d563b8ccd76c6cb0ea73b9d6de766cb1e57fabc9de"},
+    {9609, "00b3d1e30868a3db16c6cbcb1d7dabd42eede1ca30a4c1db3896b8d93cdad9ce4082a9ce4771a0cd5583aed55ce8eae5618ab1d5759db2c77afef8e57fa2bcd9", "00a2bcd9128aaac916eadecc1978a7d52e83b7de3a9bc6e53cf0e9d23f85bbe842c9d2d14392b7d556579fd9659dc0da6f72b2e974fbf7db7890c1dd7faec6d8"},
+    {9665, "008cbae50a69a9e514b0bfc71b75a8d72cb4c8d72efcf2db34b0c4d53af5eedd3e82aad143769fc858e3e2d96090b0d0738daecc79fdf5e67ba0bee27f9bb9da", "009bb9da16a0b3c41b7aacda21d8dad32984b6e032eae8d838add0e23aefe8d13d89bbe841aac3d64b69a5d66570a7d466bccacf6c80bdf072a9c5d87f74a9da"},
+    {9721, "007cb2e3248eb0d22dfef3db3391adc946acc1d14d85aad153bac3cc55f9f1dc5895aec765abbccc6d79a4cf7594b3d178fdf7e37ab3c7df7cddd7ce7f97b5d5", "0097b5d51b87b1da21ebedde258bbde82c87b4e031a8c3db33faf7e53c86b7e440b5cddf535ea3dd658fb2ce67f6ead26c9ac4e570cfd6d87379b2e67f61a5e1"},
+    {9777, "0079b0e30c8cadcc0ecac8bf1082a9cf166e9fce269bb5ce2ae2d6c42f92abc44c89add153eddbc05b73abde6c80a6cc74a7bdd277f4ede279a8bfda7f9bb2ca", "009bb2ca1486a9cc16c3c5c22c82b1dd33faf2e03783b7e84183b1db43bcc7cd476fa4d15865a6d96483afd368aec1ce69f7f1d36ef5f1de709ec4e77f64a5e1"},
+    {9832, "007ab4ec0db4b9bf1570a3d21dbec9d1249cb3c926dbd1c72e7c9fc03b93b1d13dd1d2d24b93b3d451ddd0bd5392afd15d70a0cd6e8faac577eee9e17f90aece", "0090aece12bfc3c61694b4d018fbe8c82182add62c82b0db33c9cccb357faede3abaccdb4277a8d544d8d7d3476fa3d45f6da3d169a6bcd06aeeecde7f61a3e0"},
+    {9888, "0085b6e6067aacdb0bc2c4c30e7da6cf157cabd824f8edd62799b1ca3178a8d83aacbed13dfef9e543abc3dd4ee0d5c35381b0e15c70a2d370dbd4c67f87aacc", "0087aacc0c7ca5cc12cbcecd19b0c9e11bebe2d01d9bc2e62277a8d62e86b3e032d0d5d1347eaedc6067a1d66784aed26acdd6d76c8eb9e06fbac6d67f64a4df"},
+    {9944, "0088b4dd1aa9c2da22fcf9ec24a8bfd22e6ea2d539b0c1d23be4e0d73fa5bfdc49faecd24de7d7c1537baee267a4bed96cfceed4729bb1cb79bdbfc47f8badce", "008badce0a7da3c90f9ab3cb11ece2ce1499b7d71bd2d3d02178acdd30b9c9d2406aa1d446b6c3cb4877aad551a2c5dd6267a3d96acfd1cf6c8bb9e27f67a7e0"},
+    {10000, "0087b1dc1eadbed521fcefd1239cb8d52b73a5da39d2cec745bac0cc47fcf6e7556ea2db67a7bed96bfaf2dd6ea0b3ca7897b3d47ae3dfd87b9bb4d07f95b4d5", "0095b4d509769cc610f1e3cb128cadd22479aadd2d93bde42fe3e5da3675aadc4576a5ce48c8cdcc4a82aed56268a4da6ae7dec96e7bb0e575b8c6d77f68a4dd"},
+}
+
+local function nativeColors(row)
+    local keys = {}
+    for i = 1, #row, 8 do
+        local pos = tonumber(row:sub(i, i + 1), 16) / 127
+        local color = Color3.fromHex(row:sub(i + 2, i + 7))
+        table.insert(keys, ColorSequenceKeypoint.new(pos, color))
+    end
+    return ColorSequence.new(keys)
+end
+
+local function buildScenery(art)
+    local base = frame(art, "Sky", 1, white)
+    make("UIGradient", base, "SkyWash", {Rotation = 90, Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, rgb(29, 94, 204)),
+        ColorSequenceKeypoint.new(0.7, rgb(214, 234, 254)),
+        ColorSequenceKeypoint.new(0.72, rgb(90, 173, 241)),
+        ColorSequenceKeypoint.new(1, rgb(142, 200, 240)),
+    })})
+    local scene = frame(art, "PaintedSky", 2)
+    local bands = {}
+    local function bandSurface(parent, startY, endY, depth, z)
+        local clip = frame(parent, "Band", z)
+        clip.ClipsDescendants = true
+        local moving = frame(clip, "Surface", z)
+        local band = {clip = clip, moving = moving, startY = startY, endY = endY}
+        table.insert(bands, band)
+        if depth then
+            local amount = (0.00055 + 0.0036 * depth) * math.cos(depth * math.pi * 1.45)
+            moving.Position = scale(-amount, 0)
+            animate(moving, 1.9 + 1.15 * depth, {Position = scale(amount, 0)}, true)
+        end
+        return band
+    end
+
+    local firstRow, startY = 1, 0
+    for index, row in ipairs(painting) do
+        local endY = row[1] / 10000
+        if endY == 0.704 or (endY > 0.704 and (index - firstRow >= 3 or index == #painting)) then
+            local depth = startY >= 0.704 and ((startY + endY) / 2 - 0.704) / 0.296 or nil
+            local band = bandSurface(scene, startY, endY, depth, 2)
+            local top = startY
+            for r = firstRow, index do
+                local bottom = painting[r][1] / 10000
+                local rowTop = (top - startY) / (endY - startY)
+                local rowSize = (bottom - top) / (endY - startY)
+                for col = 1, 2 do
+                    local strip = frame(band.moving, "Pigment", 2, white)
+                    strip.Position = scale((col - 1) / 2, rowTop)
+                    strip.Size = UDim2.new(0.5, 1, rowSize, 1)
+                    make("UIGradient", strip, "Color", {Color = nativeColors(painting[r][col + 1])})
+                end
+                top = bottom
+            end
+            firstRow, startY = index + 1, endY
+        end
+    end
+
+    local softEnds = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0),
+        NumberSequenceKeypoint.new(1, 1),
+    })
+    local lights = {
+        {0.182, 0.823, 0.011, 1.18, 0.64}, {0.332, 0.744, 0.007, 1.34, 0.06},
+        {0.570, 0.910, 0.014, 1.56, 0.94}, {0.760, 0.797, 0.008, 1.1, 1.16},
+    }
+    for _, spec in ipairs(lights) do
+        local anchor = frame(art, "Reflection", 5)
+        anchor.Position = scale(spec[1], spec[2])
+        anchor.Size = scale(spec[3], spec[3] * 1.78)
+        for axis = 1, 2 do
+            local light = frame(anchor, "Light", 5, white)
+            light.AnchorPoint = Vector2.new(0.5, 0.5)
+            light.Position = scale(0.5, 0.5)
+            light.Size = axis == 1 and UDim2.new(1, 0, 0.075, 1) or UDim2.new(0.04, 1, 0.6, 0)
+            light.BackgroundTransparency = 1
+            make("UIGradient", light, "Feather", {Transparency = softEnds, Rotation = axis == 1 and 0 or 90})
+            local timing = TweenInfo.new(spec[4], Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true, spec[5])
+            TweenService:Create(light, timing, {BackgroundTransparency = 0.1}):Play()
+        end
+    end
+
+    return function(w, h)
+        for _, band in ipairs(bands) do
+            local y = math.floor(band.startY * h + 0.5)
+            local nextY = math.floor(band.endY * h + 0.5)
+            band.clip.Position = offset(0, y)
+            band.clip.Size = offset(w, math.max(1, nextY - y))
+        end
+    end
+end
+
+local function showIntro(parent)
+    for _, layer in ipairs(parent:GetChildren()) do
+        if layer.Name == "KixHubIntro" then layer:Destroy() end
+    end
+
+    local navy = rgb(8, 24, 48)
+    local pearl = rgb(247, 250, 255)
+    local champagne = rgb(212, 180, 116)
+    local shine = rgb(92, 140, 190)
+
+    local function ease(object, seconds, goal, delayTime, style, direction)
+        local tween = TweenService:Create(object, TweenInfo.new(seconds, style or Enum.EasingStyle.Quint,
+            direction or Enum.EasingDirection.Out, 0, false, delayTime or 0), goal)
+        tween:Play()
+        return tween
+    end
+    local function fade(points)
+        local keypoints = {}
+        for index, point in ipairs(points) do keypoints[index] = NumberSequenceKeypoint.new(point[1], point[2]) end
+        return NumberSequence.new(keypoints)
+    end
+    local function round(object)
+        make("UICorner", object, "Round", {CornerRadius = UDim.new(1, 0)})
+    end
+
+    local gui = make("ScreenGui", parent, "KixHubIntro", {
+        IgnoreGuiInset = true, ScreenInsets = Enum.ScreenInsets.None, ClipToDeviceSafeArea = false,
+        ResetOnSpawn = false, DisplayOrder = 99998, ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+    })
+    local root = frame(gui, "Ocean", 1, rgb(180, 219, 252))
+    root.ClipsDescendants = true
+    root.Active = true
+
+    local art = frame(root, "Landscape", 1)
+    art.AnchorPoint = Vector2.new(0.5, 0.5)
+    local artScale = make("UIScale", art, "CameraZoom", {Scale = 1.08})
+    local resizeArt = buildScenery(art)
+    local connections = {}
+    local controller = {}
+
+    local horizon = frame(art, "HorizonGlow", 6, pearl)
+    horizon.Position, horizon.Size = scale(-0.08, 0.655), scale(0.8, 0.1)
+    horizon.BackgroundTransparency = 0.5
+    round(horizon)
+    make("UIGradient", horizon, "Soft", {Rotation = 90, Transparency = fade({{0, 1}, {0.5, 0.2}, {1, 1}})})
+    animate(horizon, 3.4, {BackgroundTransparency = 0.78}, true)
+
+    local haze = frame(root, "PearlHaze", 6, pearl)
+    haze.BackgroundTransparency = 0.86
+    local veil = frame(root, "Veil", 7, pearl)
+    make("UIGradient", veil, "Falloff", {Transparency = fade({{0, 0.2}, {0.36, 0.52}, {0.64, 1}, {1, 1}})})
+    local vignette = frame(root, "Vignette", 7, navy)
+    make("UIGradient", vignette, "Edges", {Rotation = 90,
+        Transparency = fade({{0, 0.62}, {0.2, 1}, {0.82, 1}, {1, 0.66}})})
+
+    for index, spot in ipairs({
+        {0.12, 0.9}, {0.27, 0.8}, {0.41, 0.94}, {0.55, 0.84}, {0.66, 0.92},
+        {0.78, 0.78}, {0.88, 0.88}, {0.95, 0.8}, {0.33, 0.97},
+    }) do
+        local mote = frame(root, "Mote", 7, pearl)
+        mote.AnchorPoint = Vector2.new(0.5, 0.5)
+        mote.Position = scale(spot[1], spot[2])
+        mote.Size = offset(index % 3 == 0 and 4 or 3, index % 3 == 0 and 4 or 3)
+        mote.BackgroundTransparency = 1
+        round(mote)
+        TweenService:Create(mote, TweenInfo.new(2.6 + index * 0.35, Enum.EasingStyle.Sine,
+            Enum.EasingDirection.InOut, -1, true, index * 0.3), {
+            Position = scale(spot[1], spot[2] - 0.07), BackgroundTransparency = 0.25,
+        }):Play()
+    end
+
+    local block = frame(root, "Wordmark", 8)
+    local slide = frame(block, "Entrance", 8)
+    slide.Position = offset(0, 16)
+    local eyebrow = label(slide, "Experience", "99 NIGHTS IN THE FOREST", Enum.Font.BuilderSansMedium, 14, navy)
+    local title = label(slide, "Title", "B40MOD", Enum.Font.Bodoni, 110, navy)
+    local titleShine = make("UIGradient", title, "Shine", {
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, navy), ColorSequenceKeypoint.new(0.4, navy),
+            ColorSequenceKeypoint.new(0.5, shine), ColorSequenceKeypoint.new(0.6, navy),
+            ColorSequenceKeypoint.new(1, navy),
+        }),
+        Offset = Vector2.new(-1, 0),
+    })
+    local status = label(slide, "Status", "Connecting", Enum.Font.BuilderSans, 16, navy)
+    status.TextTruncate = Enum.TextTruncate.AtEnd
+    local percent = label(slide, "Percent", "", Enum.Font.Bodoni, 16, navy)
+    percent.TextXAlignment = Enum.TextXAlignment.Right
+    local mark = frame(slide, "HorizonMark", 9, champagne)
+    local rule = frame(slide, "Rule", 9, champagne)
+    make("UIGradient", rule, "Fade", {Transparency = fade({{0, 0.1}, {0.7, 0.6}, {1, 1}})})
+
+    local track = frame(slide, "ProgressTrack", 9, navy)
+    track.BackgroundTransparency = 0.84
+    track.ClipsDescendants = true
+    local fill = frame(track, "MeasuredProgress", 10, white)
+    fill.Size = scale(0, 1)
+    make("UIGradient", fill, "Tone", {Color = ColorSequence.new(blue, champagne)})
+    local glint = frame(track, "WaitingForProgress", 10, navy)
+    glint.Size = scale(0.27, 1)
+    make("UIGradient", glint, "SoftEnds", {Transparency = fade({{0, 1}, {0.5, 0}, {1, 1}})})
+    local drift = animate(glint, 1.55, {Position = scale(0.73, 0)}, true)
+    local head = frame(slide, "Head", 11, champagne)
+    head.AnchorPoint = Vector2.new(0.5, 0.5)
+    head.Visible = false
+    round(head)
+    local halo = frame(head, "Halo", 10, pearl)
+    halo.AnchorPoint, halo.Position, halo.Size = Vector2.new(0.5, 0.5), scale(0.5, 0.5), scale(2.8, 2.8)
+    halo.BackgroundTransparency = 0.55
+    round(halo)
+    animate(halo, 1.2, {BackgroundTransparency = 0.85, Size = scale(3.6, 3.6)}, true)
+
+    local value = make("NumberValue", gui, "DisplayPercent", {Value = 0})
+    local state, target = "open", nil
+    local layout = {trackY = 0, trackH = 2, barWidth = 0}
+
+    local function placeHead()
+        head.Position = offset(math.floor(layout.barWidth * value.Value / 100), layout.trackY + layout.trackH / 2)
+    end
+
+    local function fit()
+        local w, h = root.AbsoluteSize.X, root.AbsoluteSize.Y
+        if w <= 0 or h <= 0 then return end
+        local factor = math.max((w + 32) / 1672, (h + 4) / 941)
+        local aw, ah = math.ceil(1672 * factor), math.ceil(941 * factor)
+        art.Size = offset(aw, ah)
+        art.Position = offset(math.floor((w - aw) * (w < h and 0.4 or 0.5) + aw / 2),
+            math.floor((h - ah) * 0.58 + ah / 2))
+        resizeArt(aw, ah)
+        local s = math.clamp(math.min(w / 1130, h / 760), 0.60, 1.46)
+        local x = math.round(w * (w < h and 0.085 or 0.105))
+        local limit = w - 2 * x
+        local typeSize = math.floor(math.min(110 * s, limit / 5.35))
+        local barWidth = math.floor(math.min(300 * s, limit * 0.91))
+        local small = math.max(12, math.round(13 * s))
+        local body = math.max(13, math.round(15 * s))
+        local eyebrowH = math.max(16, math.round(18 * s))
+        local titleY = eyebrowH + math.round(8 * s)
+        local titleH = math.round(typeSize * 1.28)
+        local ruleY = titleY + titleH + math.round(4 * s)
+        local statusY = ruleY + math.round(14 * s)
+        local statusH = math.max(19, math.round(24 * s))
+        local trackY = statusY + statusH + math.round(8 * s)
+        local trackH = math.max(1, math.round(1.5 * s))
+        block.Position = offset(x, math.round(h * (w < h and 0.31 or 0.278)))
+        block.Size = offset(limit, trackY + trackH + 14)
+        mark.Position = offset(0, math.floor(eyebrowH * 0.5))
+        mark.Size = offset(math.round(25 * s), math.max(1, math.round(s)))
+        eyebrow.Text = limit >= 520 and "9 9   N I G H T S   I N   T H E   F O R E S T" or "99 NIGHTS IN THE FOREST"
+        eyebrow.Position = offset(math.round(37 * s), 0)
+        eyebrow.Size, eyebrow.TextSize = offset(limit - math.round(37 * s), eyebrowH), small
+        title.Position = offset(0, titleY)
+        title.Size, title.TextSize = offset(limit, titleH), typeSize
+        rule.Position, rule.Size = offset(0, ruleY), offset(barWidth, 1)
+        status.Position, status.Size = offset(0, statusY), offset(barWidth * 0.75, statusH)
+        percent.Position, percent.Size = offset(barWidth * 0.75, statusY), offset(barWidth * 0.25, statusH)
+        status.TextSize, percent.TextSize = body, body + 1
+        track.Position = offset(0, trackY)
+        track.Size = offset(barWidth, trackH)
+        head.Size = offset(math.max(5, math.round(6 * s)), math.max(5, math.round(6 * s)))
+        layout.trackY, layout.trackH, layout.barWidth = trackY, trackH, barWidth
+        placeHead()
+    end
+    table.insert(connections, root:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit))
+    fit()
+
+    ease(artScale, 3.4, {Scale = 1})
+    ease(slide, 1.2, {Position = offset(0, 0)}, 0.15)
+    mark.BackgroundTransparency, rule.BackgroundTransparency = 1, 1
+    ease(mark, 0.8, {BackgroundTransparency = 0}, 0.2)
+    ease(rule, 0.9, {BackgroundTransparency = 0}, 0.55)
+    for index, text in ipairs({eyebrow, title, status, percent}) do
+        text.TextTransparency = 1
+        ease(text, 0.9, {TextTransparency = 0}, 0.15 + index * 0.12)
+    end
+    -- B40MOD: cầu vồng động cho tiêu đề và thanh tiến trình
+    title.TextColor3 = Color3.new(1, 1, 1)
+    local rainbowFill = fill:FindFirstChild("Tone")
+    local rainbowClock = 0
+    table.insert(connections, game:GetService("RunService").RenderStepped:Connect(function(dt)
+        rainbowClock = rainbowClock + dt * 0.25
+        local points = {}
+        for i = 0, 6 do
+            points[#points + 1] = ColorSequenceKeypoint.new(i / 6,
+                Color3.fromHSV((rainbowClock + i / 6) % 1, 1, 1))
+        end
+        local colors = ColorSequence.new(points)
+        titleShine.Color = colors
+        if rainbowFill then rainbowFill.Color = colors end
+    end))
+
+    table.insert(connections, value.Changed:Connect(function(v)
+        fill.Size = scale(v / 100, 1)
+        percent.Text = string.format("%d%%", math.floor(v + 0.0001))
+        placeHead()
+    end))
+
+    local function release()
+        if state == "dead" then return end
+        state = "dead"
+        for _, conn in ipairs(connections) do conn:Disconnect() end
+        table.clear(connections)
+    end
+    table.insert(connections, gui.Destroying:Connect(release))
+
+    function controller:destroy()
+        if state == "dead" then return end
+        release()
+        gui:Destroy()
+    end
+    function controller:close()
+        if state == "dead" or state == "closing" then return end
+        state = "closing"
+        for _, text in ipairs({eyebrow, title, status, percent}) do
+            ease(text, 0.25, {TextTransparency = 1}, 0, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+        end
+        local outgoing = ease(root, 0.75, {Position = scale(0, -1)}, 0.18,
+            Enum.EasingStyle.Quint, Enum.EasingDirection.InOut)
+        table.insert(connections, outgoing.Completed:Connect(function() controller:destroy() end))
+    end
+    local function showStatus(text)
+        text = tostring(text)
+        if status.Text == text then return end
+        status.Text = text
+        status.TextTransparency = 0.85
+        ease(status, 0.22, {TextTransparency = 0}, 0, Enum.EasingStyle.Quad)
+    end
+    function controller:setStatus(text)
+        if state == "open" then showStatus(text) end
+    end
+    function controller:setProgress(v, text)
+        if state ~= "open" or type(v) ~= "number" or v ~= v then return end
+        v = math.clamp(v, 0, 100)
+        if target and v < target then return end
+        if text then showStatus(text) end
+        if v == target then return end
+        target = v
+        if glint.Visible then
+            drift:Cancel()
+            glint.Visible = false
+            head.Visible = true
+        end
+        ease(value, 0.3, {Value = v}, 0, Enum.EasingStyle.Quad)
+    end
+    function controller:fail(message)
+        if state ~= "open" then return end
+        state = "error"
+        drift:Cancel()
+        glint.Visible = false
+        status.TextColor3 = rgb(150, 38, 52)
+        status.Text = message or "Unable to load"
+        task.delay(5, function() if state == "error" then controller:close() end end)
+    end
+    table.insert(connections, parent.ChildAdded:Connect(function(child)
+        if child.Name == "KixHubStartupProgress" and child:IsA("ScreenGui") then controller:close() end
+    end))
+    return controller
+end
+
+local function canParentScreenGui(parent)
+    if not parent then return false end
+    local probe = Instance.new("ScreenGui")
+    local ok = pcall(function() probe.Parent = parent end)
+    probe:Destroy()
+    return ok
+end
+
+local localPlayer = Players.LocalPlayer
+while not localPlayer do
+    Players:GetPropertyChangedSignal("LocalPlayer"):Wait()
+    localPlayer = Players.LocalPlayer
+end
+local playerGui = localPlayer:WaitForChild("PlayerGui")
+local guiParent
+if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled and canParentScreenGui(playerGui) then
+    guiParent = playerGui
+else
+    local hiddenGui
+    if type(gethui) == "function" then pcall(function() hiddenGui = gethui() end) end
+    local coreGuiOk, coreGui = pcall(function() return game:GetService("CoreGui") end)
+    if canParentScreenGui(hiddenGui) then
+        guiParent = hiddenGui
+    elseif coreGuiOk and canParentScreenGui(coreGui) then
+        guiParent = coreGui
+    else
+        guiParent = playerGui
+    end
+end
+
+local intro = showIntro(guiParent)
+environment.KixLoaderCleanup = function() intro:destroy() end
+
+intro:setStatus("Downloading hub")
+local downloadOk, source = pcall(function() return game:HttpGet(HUB_URL) end)
+if not isCurrent() then return end
+if not downloadOk or type(source) ~= "string" or source == "" then
+    warn("[KixHub Loader] Hub download failed: " .. tostring(source))
+    intro:fail("Download failed. Check your connection")
+    return
+end
+
+intro:setProgress(80, "Decrypting")
+task.wait(0.3)
+if not isCurrent() then return end
+
+local chunk, compileError = loadstring(source)
+source = nil
+if type(chunk) ~= "function" then
+    warn("[KixHub Loader] Hub could not be loaded: " .. tostring(compileError))
+    intro:fail("Could not open the hub")
+    return
+end
+
+intro:setProgress(100, "Launching")
+task.delay(FALLBACK_TIMEOUT, function() intro:close() end)
+local runOk, runError = pcall(chunk)
+intro:close()
+if not runOk then warn("[KixHub Loader] Hub stopped with an error: " .. tostring(runError)) end
